@@ -1,0 +1,14 @@
+# Simulation Outputs & Intermediates
+*.vcd
+*.out
+*.vvp
+*.log
+*.sim
+
+# Synthesis logs & directories (Cadence Genus / Innovus)
+genus.log*
+genus.cmd*
+innovus.log*
+innovus.cmd*
+fv/
+work/

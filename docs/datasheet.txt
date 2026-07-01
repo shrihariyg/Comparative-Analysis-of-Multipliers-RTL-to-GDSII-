@@ -1,0 +1,123 @@
+================================================================================
+          COMPARATIVE ANALYSIS OF MULTIPLIERS (RTL-TO-GDSII)
+================================================================================
+
+1. OVERVIEW
+-----------
+This datasheet summarizes the specifications, architectures, verification, 
+and synthesis results of two high-performance 16x16-bit multiplier cores:
+  * 16x16-bit Array Multiplier (Purely Combinational and Pipelined versions)
+  * 16x16-bit Wallace Tree Multiplier (using 7:3 Compressors, Pipelined)
+
+Both designs were functionally verified via Verilog testbenches and synthesized
+using Cadence Genus (v21.14) targeting the "slow" technology cell library 
+(slow.lib) under worst-case operating conditions. Physical layouts were 
+generated and exported as GDSII streams.
+
+A legacy 8-bit behavioral multiplier (rtl/mul_array.v) is also provided in the 
+repository for reference and testbench validation.
+
+
+2. ARCHITECTURE DESCRIPTIONS
+----------------------------
+
+2.1. 16x16-bit Array Multiplier (rtl/array_multiplier.v)
+  * Multiplier Type: Structural Array Multiplier
+  * Multiplier Structure: Uses a 16x16 partial product generation matrix.
+  * Adder Structure: Structural 32-bit Ripple Carry Adders (adder32) composed 
+    of structural full adders (full_adder).
+  * Design Variations:
+    - Purely Combinational (`array16` / `array_multiplier`): Pure combinational 
+      data path with no registers.
+    - Pipelined Array MAC (`mac_array16_1`): Registers inserted to stage 
+      computations and register outputs, running at a 10 ns clock period.
+
+2.2. 16x16-bit Wallace Tree Multiplier (rtl/wallace_multiplier.v)
+  * Multiplier Type: Pipelined Wallace Tree Multiplier using 7:3 Compressors.
+  * Pipelining: 5-Stage pipelined architecture (Layer 1, Layer 2, Layer 3, 
+    Layer 4 Carry-Save stage, and final adder stage).
+  * Speed Optimization: 7:3 compressors (compressor73_vec32) and 3:2 carry-save 
+    adders (csa_3to2_vec32) reduce the partial product tree height rapidly, 
+    minimizing gate delay.
+  * Final Stage: Structural 32-bit adder (final_adder_32) computing the final
+    accumulated output.
+  * Target Frequency: Designed for high-frequency operations, verified to run
+    at a 2 ns clock period (500 MHz).
+
+
+3. PIN / PORT DESCRIPTIONS
+--------------------------
+
+3.1. array_multiplier (Purely Combinational)
+--------------------------------------------------------------------------------
+Port Name     | Direction | Width   | Description
+--------------+-----------+---------+-------------------------------------------
+in_A          | Input     | 16 bits | Multiplicand input operand
+in_B          | Input     | 16 bits | Multiplier input operand
+prod_out      | Output    | 32 bits | 32-bit product output (in_A * in_B)
+--------------------------------------------------------------------------------
+
+3.2. wallace_7to3_unsigned (Pipelined Wallace Tree Multiplier)
+--------------------------------------------------------------------------------
+Port Name     | Direction | Width   | Description
+--------------+-----------+---------+-------------------------------------------
+clk           | Input     | 1 bit   | Global clock source
+rst           | Input     | 1 bit   | Active-high synchronous reset signal
+A             | Input     | 16 bits | Multiplicand input operand
+B             | Input     | 16 bits | Multiplier input operand
+P             | Output    | 32 bits | 32-bit pipelined product output (A * B)
+--------------------------------------------------------------------------------
+
+3.3. mul_array (Reference 8-bit Multiplier)
+--------------------------------------------------------------------------------
+Port Name     | Direction | Width   | Description
+--------------+-----------+---------+-------------------------------------------
+a             | Input     | 8 bits  | 8-bit input operand A
+b             | Input     | 8 bits  | 8-bit input operand B
+p             | Output    | 16 bits | 16-bit product output (a * b)
+--------------------------------------------------------------------------------
+
+
+4. SYNTHESIS RESULTS COMPARISON
+-------------------------------
+Below is a comparison of the results extracted from the Cadence Genus reports
+targeting the 'slow' technology library (operating condition: slow, balanced_tree):
+
+--------------------------------------------------------------------------------
+Metric                  | Combinational | Pipelined Array | Pipelined Wallace  
+                        | Array (array16)| MAC (mac_array16)| Tree MAC (Wallace)
+------------------------+---------------+-----------------+---------------------
+Clock Domain            | virt_clk      | clk             | clk                
+Clock Period            | 10.0 ns       | 10.0 ns         | 2.0 ns             
+Timing Slack            | N/A           | 3.17 ns         | 1.13 ns            
+Critical Path Delay     | N/A           | 6.83 ns         | 0.87 ns (873 ps)   
+Timing Status           | N/A (Comb.)   | MET             | MET                
+------------------------+---------------+-----------------+---------------------
+Leaf Instances (Cells)  | 116           | 126             | 99                 
+Sequential Cells        | 0             | 34              | 37                 
+Combinational Cells     | 116           | 92              | 62                 
+------------------------+---------------+-----------------+---------------------
+Leakage Power (nW)      | N/A           | 52.16 nW        | 17.95 nW           
+Internal Power (uW)     | N/A           | 57.81 uW        | 167.90 uW          
+Switching Power (uW)    | N/A           | 49.16 uW        | 191.28 uW          
+Total Power (uW)        | N/A           | 107.03 uW       | 359.20 uW          
+--------------------------------------------------------------------------------
+Note:
+  * The pipelined Wallace Tree implementation runs at 5x the clock speed (500 MHz)
+    compared to the Array MAC (100 MHz), while maintaining a smaller cell count 
+    (99 vs 126 leaf cells) due to the highly efficient 7:3 compressor reduction.
+  * The increased power dissipation in the Wallace Tree design (359.20 uW vs 
+    107.03 uW) is a direct consequence of the higher operating clock frequency 
+    (500 MHz vs 100 MHz).
+
+
+5. PHYSICAL DESIGN (GDSII LAYOUTS)
+----------------------------------
+The layouts for both architectures have been fully routed and exported:
+  * GDSII File (Array): layout/array16.gds
+    - File Size: 4,548,634 bytes
+    - Target: Standard cell placement and routing of array16
+  * GDSII File (Wallace Tree): layout/Wallace_Tree_Mult.gds
+    - File Size: 4,409,248 bytes
+    - Target: Standard cell placement and routing of Wallace Tree Multiplier
+================================================================================
